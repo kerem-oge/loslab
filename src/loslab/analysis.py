@@ -19,6 +19,7 @@ from scipy.linalg import expm, solve_discrete_are
 from scipy.signal import bilinear
 
 from .params import AxisParams
+from .realistic import van_loan
 
 DEG = math.pi / 180.0
 
@@ -87,8 +88,8 @@ def _lqg_C(params, p, Ts, delay, zi, noise):
         M = expm(np.block([[A, B], [np.zeros((1, 4))]]) * Ts)
         Ad, Bd = M[:3, :3], M[:3, 3:]
         G = np.diag([0.0, 1 / p.J, 1.0])
-        Qd = G @ np.diag([0.0, params["dist_sigma"] ** 2, (params["bias_rw"] * DEG) ** 2]) @ G.T * Ts
-        Qd += np.eye(3) * 1e-14
+        _, Qd = van_loan(A, G, np.diag([0.0, params["dist_sigma"] ** 2, (params["bias_rw"] * DEG) ** 2]), Ts)
+        Qd = Qd + np.eye(3) * 1e-14
         H = np.array([[1, 0, 0], [0, 1, 1]], float)
         R = np.diag([max(noise["s_th"], 1e-6) ** 2, max(noise["s_w"], 1e-5) ** 2])
         Pp = solve_discrete_are(Ad.T, H.T, Qd, R)                     # prior covariance

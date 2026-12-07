@@ -178,6 +178,27 @@ class DiscreteLQI:
         return self.u_last
 
 
+def van_loan(A, G, Qc, Ts):
+    """Exact discretization of continuous process noise (Van Loan, 1978).
+
+    Returns (Ad, Qd) with Qd = ∫₀^Ts e^{Aτ} G Qc Gᵀ e^{Aᵀτ} dτ. The common shortcut
+    Qd ≈ G Qc Gᵀ Ts drops the angle terms that the rate noise builds up within one step.
+    """
+    n = A.shape[0]
+    M = np.block([[-A, G @ Qc @ G.T], [np.zeros((n, n)), A.T]]) * Ts
+    E = expm(M)
+    Ad = E[n:, n:].T
+    Qd = Ad @ E[:n, n:]
+    return Ad, (Qd + Qd.T) / 2
+
+
+def joseph_update(P, L, H, R):
+    """Covariance update in Joseph form: stays symmetric and positive semi-definite."""
+    I_LH = np.eye(P.shape[0]) - L @ H
+    P = I_LH @ P @ I_LH.T + L @ R @ L.T
+    return (P + P.T) / 2
+
+
 class DiscreteLQG:
     """LQR + Kalman filter; estimates the gyro bias as a separate state.
 
@@ -200,7 +221,8 @@ class DiscreteLQG:
         self.Ad, self.Bd = M[:3, :3], M[:3, 3:]
         G = np.diag([0.0, 1 / p.J, 1.0])
         Qc = np.diag([0.0, self.dist_sigma**2, (self.bias_rw * DEG) ** 2])
-        self.Qd = G @ Qc @ G.T * Ts + np.eye(3) * 1e-14
+        _, Qd = van_loan(A, G, Qc, Ts)
+        self.Qd = Qd + np.eye(3) * 1e-14
         s_th = max(c.angle_noise * DEG, 1e-6)
         s_w = max(c.gyro_noise_density * math.sqrt(1 / Ts) * DEG, 1e-5)
         self.R = np.diag([s_th**2, s_w**2])
@@ -216,7 +238,7 @@ class DiscreteLQG:
         S = self.H @ self.P @ self.H.T + self.R
         L = self.P @ self.H.T @ np.linalg.inv(S)
         self.x = self.x + L @ (np.asarray(y) - self.H @ self.x)
-        self.P = (np.eye(3) - L @ self.H) @ self.P
+        self.P = joseph_update(self.P, L, self.H, self.R)
         return -(self.K[0] * self.x[0] + self.K[1] * self.x[1])
 
 
@@ -283,9 +305,9 @@ def simulate_realistic(p: AxisParams, c: Realism, ctrl, disturbance,
     """base_motion: t -> (θ_body, ω_body) [rad, rad/s]; if given, replaces the sinusoidal
     body motion (e.g. a PX4 flight log). Friction and cable act on this motion.
 
-    feed_applied: the controller (for the LQG predict step) receives the command actually
-    applied during the previous interval, i.e. delayed and clipped to the known torque
-    limit. With False (E2–E6) it receives the previously computed command; with delay
+    feed_applied: the controller (for the LQG predict step) receives the mean torque the
+    actuator actually delivered during the previous control interval, i.e. after delay,
+    slew and saturation (v0.8 passed the delayed, clipped command, ignoring slew). With False (E2–E6) it receives the previously computed command; with delay
     this slightly misleads the LQG model. The fair comparison in E7 uses True."""
     rng = np.random.default_rng(seed)
     f, nx = _make_deriv(p, c, base_freq, base_motion)
@@ -303,6 +325,7 @@ def simulate_realistic(p: AxisParams, c: Realism, ctrl, disturbance,
     u_cmd_applied = 0.0      # command after the delay
     u_act = 0.0              # torque the actuator actually delivers
     u_prev_cmd = 0.0
+    u_sum, u_cnt = 0.0, 0    # actual torque accumulated since the last control update
     diverged = False
 
     for k in range(n):
@@ -313,9 +336,10 @@ def simulate_realistic(p: AxisParams, c: Realism, ctrl, disturbance,
         if k % hold == 0:
             y = sensor.measure(th, w)
             if feed_applied:
-                u_known = u_cmd_applied
-                if c.u_max is not None:
-                    u_known = min(max(u_known, -c.u_max), c.u_max)
+                # mean torque the actuator actually delivered over the last control
+                # interval (after delay, slew and saturation). A real controller gets
+                # this by running the known actuator model, or from motor current.
+                u_known = u_sum / u_cnt if u_cnt else 0.0
                 u_new = ctrl.step(y, u_known)
             else:
                 u_new = ctrl.step(y, u_prev_cmd)
@@ -332,6 +356,10 @@ def simulate_realistic(p: AxisParams, c: Realism, ctrl, disturbance,
             target = min(max(target, -c.u_max), c.u_max)
         u_act = target
         u_log[k] = u_act
+        if k % hold == 0:
+            u_sum, u_cnt = 0.0, 0
+        u_sum += u_act
+        u_cnt += 1
 
         if abs(th) > diverge_deg * DEG or not math.isfinite(th):
             diverged = True

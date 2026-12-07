@@ -7,14 +7,14 @@
 
 **Live simulator:** [kerem-oge.github.io/loslab](https://kerem-oge.github.io/loslab/), or open `docs/index.html` locally (English by default, Turkish available).
 Pick a controller, switch imperfections on one by one, and watch the virtual IR camera and the
-body motion in real time. The model is the same as in this package (ported to JavaScript; results
-match the Python version), with 60 s of data from each of two PX4 flights embedded.
+body motion in real time. The model is the same as in this package (ported to JavaScript; an automated
+test checks it matches the Python version to ~1e-7), with 60 s of data from each of two PX4 flights embedded.
 
 A line-of-sight (LOS) stabilization simulator for UAV imaging gimbals.
 The main question: **how much does the textbook ideal LQR degrade as real-world imperfections
 (noise, delay, saturation, friction, structural vibration) are added one at a time?**
 
-> Status: v0.8 — E1 (MATLAB validation), E2 (realism ladder + ablation), E3 (flexibility +
+> Status: v0.9 — E1 (MATLAB validation), E2 (realism ladder + ablation), E3 (flexibility +
 > notch filter), E4 (Monte Carlo with PX4 flight data), E5 (virtual IR camera), E6 (3 axes),
 > E7 (fair comparison with every controller tuned separately + stability margins).
 > What was checked, how, and the known limits: **[VERIFICATION.md](VERIFICATION.md)**.
@@ -25,17 +25,18 @@ Numbers are single-axis and from simulation; details are in the sections below.
 
 1. **The most harmful single imperfection is gyro bias.** A residual bias of 0.5 °/s multiplies
    the error of a controller without integral action (LQR) by ~3.5 (E2). Tuning does not fix it:
-   even the best-tuned LQR is 4.5× worse than LQG in calm flight (E7). The fix is structural:
+   even the best-tuned LQR is 4.6× worse than LQG in calm flight (E7). The fix is structural:
    integral action (PID, LQI) or a Kalman filter that estimates the bias (LQG).
 2. **After fair tuning, the best controller is the margin-constrained LQG.** With every controller
    tuned over its own parameters under a gain/phase margin constraint and tested on 260 unseen
-   systems, LQG cut the median error by 37% vs. PID in calm flight and by 24% under a sine
+   systems, LQG cut the median error by 39% vs. PID in calm flight and by 31% under a sine
    disturbance (E7). The earlier E4 result "PID leads on real flight data" came from leaving the
    Kalman filter untuned; it has been retracted.
-3. **Tuning for performance alone is dangerous.** The phase margin of the unconstrained tuned LQG
-   dropped to 25° at 500 Hz, and its 95th-percentile error on unseen sine scenarios rose to 0.14°;
-   the PM ≥ 35°, GM ≥ 6 dB constraint brought that down to 0.011° at only a small cost in the
-   median (E7).
+3. **Tuning for performance alone erodes robustness.** The unconstrained tuned LQG ends up with
+   a 23° phase margin at 500 Hz; one extra sample of delay leaves it at 5° (GM 1.1 dB). The
+   PM ≥ 35°, GM ≥ 6 dB constraint costs little median performance and halves its sine-test tail
+   (95th percentile 0.018° → 0.009°) (E7). *Corrected in v0.9: the much larger 0.14° tail
+   reported in v0.8 came mostly from the LQG being fed the wrong torque (see below).*
 4. **A controller designed on a rigid model is not robust to structural flexibility.** A mode
    between 60 and 300 Hz destabilizes it; a wide notch filter rescues it even when the mode
    frequency is off by 40% (E3).
@@ -44,12 +45,30 @@ Numbers are single-axis and from simulation; details are in the sections below.
    runs; with 4× the torque most of those losses go away (E4, E7).
 6. **In 3 axes, MIMO LQR is no better than per-axis LQR** (coupling ratio up to 0.80; E6).
 
+## What changed in v0.9
+
+After an external review of v0.8, three issues in the model were confirmed and fixed. The tables and
+figures below are re-run with the fixes; old values are kept in git history.
+
+- **LQG torque feedback:** with `feed_applied=True`, the LQG was given the delayed and clipped
+  command, ignoring the actuator slew limit, so it could believe a torque the motor never delivered.
+  It now gets the mean torque the actuator actually delivered over the last control interval.
+  This mainly helped the unconstrained LQG: its sine-test tail fell from 0.14° to 0.018°, so the
+  v0.8 conclusion about margins (key result 3) was overstated and has been rewritten.
+- **Kalman process noise:** `Qd ≈ G·Qc·Gᵀ·Ts` dropped the angle terms the rate noise builds up
+  within one step; it is now discretized exactly (Van Loan). The covariance update uses the Joseph
+  form, which keeps it symmetric and positive semi-definite. Both are in the Python and JS cores.
+- **Browser ↔ Python check is now a test:** `tests/test_web_parity.py` runs the simulator's
+  JavaScript core with Node.js on 30 noise-free cases; it agrees with Python to ~1e-7.
+
+Only the LQG numbers changed (PID, LQR and LQI do not use this feedback and came out identical).
+
 ## E2 — Realism ladder (single axis, 2 Hz disturbance, 5 seeds)
 
 | Finding | Number |
 | --- | --- |
-| RMS LOS error with all imperfections on (L5) | LQG 0.0232° · PID 0.0269° · LQR 0.0563° |
-| Most harmful single imperfection: gyro bias (0.5 °/s) | LQR error ×3.49; PID ×1.01 (integral), LQG ×1.04 (bias estimation) |
+| RMS LOS error with all imperfections on (L5) | LQG 0.0219° · PID 0.0269° · LQR 0.0563° |
+| Most harmful single imperfection: gyro bias (0.5 °/s) | LQR error ×3.49; PID ×1.01 (integral), LQG ×1.01 (bias estimation) |
 | Friction + body motion + cable | ×1.19 for every controller; torque saturated 22–28% of the time in the full stack |
 | 150 Hz structural mode, alone on the ideal model | All three controllers unstable (5/5 seeds) |
 
@@ -85,8 +104,8 @@ value was swept.
 | PID + wide notch | 0.0181° | 0.0181° | 0.0246° |
 | LQR | 0.0159° | unstable | 0.0563° |
 | LQR + wide notch | 0.0160° | 0.0160° | 0.0558° |
-| LQG | 0.0159° | unstable | 0.0232° |
-| **LQG + wide notch** | **0.0159°** | **0.0159°** | **0.0220°** |
+| LQG | 0.0159° | unstable | 0.0219° |
+| **LQG + wide notch** | **0.0160°** | **0.0160°** | **0.0208°** |
 
 The cost of the wide notch on the rigid model is below 1%. The best result is LQG + wide notch.
 
@@ -107,8 +126,8 @@ axis), and the same system was applied to all four controllers. 150 runs per fli
 | --- | --- | --- | --- | --- |
 | **PID + notch** | **0.0038°** | **0.0069°** | **0.0119°** | 32/150 |
 | LQR + notch | 0.0555° | 0.1054° | 0.0996° | 32/150 |
-| LQG + notch | 0.0043° | 0.0122° | 0.0266° | 33/150 |
-| LQG (no notch) | 0.0043° | 0.0124° | 0.0276° | 33/150 |
+| LQG + notch | 0.0039° | 0.0109° | 0.0250° | 32/150 |
+| LQG (no notch) | 0.0039° | 0.0110° | 0.0259° | 32/150 |
 
 - ~~PID + notch was the best option on real flight vibration.~~ **Corrected by E7:** this ranking
   came from tuning the Kalman filter once for the sine disturbance and leaving it there, and from
@@ -132,7 +151,7 @@ modeled. The scene is fully synthetic.
 | Controller | RMS LOS error | RMS image shift | Peak shift |
 | --- | --- | --- | --- |
 | LQR — rigid design | 0.0555° | 23.7 px | 37.1 px |
-| LQG + wide notch | 0.0221° | 9.4 px | 16.4 px |
+| LQG + wide notch | 0.0207° | 8.8 px | 15.4 px |
 
 Video: `results/videos/e5_camera.mp4` · Overlay: `results/figures/e5_jitter_overlay.png`
 
@@ -153,14 +172,14 @@ Disturbance: roll 3 Hz, pitch 2 Hz, yaw 1 Hz, 0.02 N·m on each axis. L4 and L5 
 | PID (per axis) | 0.0314° | 0.0347° | 0.0146° |
 | LQR (decentralized) | 0.0269° | 0.0801° | 0.0542° |
 | LQR (MIMO) | 0.0269° | 0.0807° | 0.0540° |
-| **LQG (MIMO)** | **0.0263°** | **0.0319°** | **0.0136°** |
+| **LQG (MIMO)** | **0.0269°** | **0.0289°** | **0.0131°** |
 
 - **MIMO LQR is no better than LQR designed per axis.** Even with the off-diagonal inertia scaled
   up 3.8× (cross-axis coupling ratio 0.80), both designs have the same error: 0.0269°. Reason:
   with these weights the angle gains do not depend on inertia (K_θ = √(Q/R)·I); high-gain feedback
   suppresses the coupling. `results/tables/e6_coupling.csv`
 - **The single-axis finding holds in 3 axes too:** gyro bias roughly triples the LQR error; LQG
-  prevents this by estimating the bias. On the virtual camera (L3): LQR 34.6 px, LQG 13.5 px RMS.
+  prevents this by estimating the bias. On the virtual camera (L3): LQR 34.6 px, LQG 12.2 px RMS.
 
 ![E6 virtual camera](results/videos/e6_camera_3axis.gif)
 
@@ -191,12 +210,13 @@ LQG Kalman filter was tuned once for the sine disturbance and left there. E7 clo
   never used in training: the random systems of E4 (100 per flight) and 60 new sine scenarios.
 - **Objective and method:** geometric mean of the RMS LOS error, with loss of control counted as
   2°. Nelder–Mead in log-parameter space. Every controller got the same budget: 61 evaluations,
-  including one restart. The restart improved the result by at most 1.8%, so the tuning had
-  practically converged.
+  including one restart. The restart improved PID, LQR and LQI by at most 1.2% and LQG by up to
+  4.5%, so the LQG tuning is the least converged (if anything, this works against LQG).
 - **Two tunings:** unconstrained, and constrained on stability margins. The constraint is phase
   margin ≥ 35° and gain margin ≥ 6 dB at 500 Hz sampling with 1 sample of delay; a violation
   penalizes the objective.
-- **Common settings:** the LQG is told its own delay. PID and LQI use conditional integration
+- **Common settings:** the LQG is told the torque the actuator actually delivered (after delay,
+  slew and saturation; v0.9). PID and LQI use conditional integration
   (anti-windup). These settings are applied identically to all controllers.
 
 ![E7 fair comparison](results/figures/e7_fair_comparison.png)
@@ -209,24 +229,25 @@ in parentheses):
 | PID | 0.0041° (0.0069°) | 0.0071° · 19 | 0.0095° (0.0268°) | 38.3° / 7.2 dB |
 | LQR | 0.0116° (0.0206°) | 0.0253° · 19 | 0.0162° (0.1383°) | 35.0° / 10.5 dB |
 | LQI | 0.0038° (0.0067°) | 0.0071° · 19 | 0.0102° (0.0208°) | 38.1° / 7.5 dB |
-| **LQG** | **0.0026° (0.0037°)** | 0.0097° · 19 | **0.0072° (0.0106°)** | 35.0° / 7.9 dB |
+| **LQG** | **0.0025° (0.0033°)** | 0.0082° · 19 | **0.0066° (0.0093°)** | 35.0° / 7.6 dB |
 
-For comparison, the initial settings (the E4 values): PID 0.0039°, LQR 0.0516°, LQG 0.0044°
+For comparison, the initial settings (the E4 values): PID 0.0039°, LQR 0.0516°, LQG 0.0039°
 (calm-flight median). All numbers: `results/tables/e7_summary.csv`,
 `e7_summary_constrained.csv` (margin-constrained), `e7_margins.csv`, `e7_tuned_params*.json`.
 
-- **LQG is best in calm flight and under the sine disturbance:** its median error is 37% lower
-  than PID in calm flight and 24% lower under the sine. Its tails are also the narrowest: 0.0037°
+- **LQG is best in calm flight and under the sine disturbance:** its median error is 39% lower
+  than PID in calm flight and 31% lower under the sine. Its tails are also the narrowest: 0.0033°
   at the 95th percentile in calm flight.
-- **In aggressive flight PID and LQI are slightly ahead on the median:** both 0.0071°, LQG 0.0097°.
+- **In aggressive flight PID and LQI are slightly ahead on the median:** both 0.0071°, LQG 0.0082°.
+  (Without the margin constraint LQG reaches 0.0059°, but with the thin margins described below.)
   The number of losses is the same for all four controllers (19/100): the limit is motor torque,
   not the controller.
 - **PID and LQI are practically identical.** On a single axis the LQI structure is a PID; tuned for
   the same objective, they end up in the same place. This is also a sign that the tuning behaves
   consistently.
-- **The price of margins:** the unconstrained tuned LQG reached 0.143° at the 95th percentile on the
-  sine test (phase margin 25°). The constraint brought this tail down to 0.011°; the calm-flight
-  median went from 0.0025° to 0.0026°.
+- **The price of margins:** the unconstrained tuned LQG has PM 23° / GM 5.7 dB at 500 Hz with one
+  sample of delay, and PM 5° / GM 1.1 dB with two. Its sine-test tail is 0.018° (95th percentile);
+  the constraint brings it to 0.009°, while the calm-flight median moves from 0.0023° to 0.0025°.
 - **First-round record:** the first round of tuning was done without anti-windup. The tuned PID
   showed errors up to 3° in 8/60 sine test scenarios because of integrator windup under
   saturation. Those results are kept in `results/tables/e7_round1_*`.
@@ -294,7 +315,8 @@ experiments/      e1_validate_matlab.py, e2_ladder.py, e3_flex.py, e4_px4_montec
                   e5_camera.py, e6_3axis.py, e7_fair_tuning.py
 docs/             live browser simulator (single file, EN/TR; served by GitHub Pages)
 data/px4/         gyro data extracted from PX4 flight logs (.npz) and source information
-tests/            LQR gain, RK4 accuracy, E1 tolerance, bias estimation, flexibility and notch tests
+tests/            LQR gain, RK4 accuracy, E1 tolerance, bias estimation, Kalman covariance,
+                  flexibility and notch, stability margins, browser ↔ Python parity
 matlab_ref/       earlier MATLAB script and results table
 results/          generated tables, figures and videos
 ```
@@ -307,8 +329,8 @@ results/          generated tables, figures and videos
 - The angle measurement is assumed drift-free. In reality the inertial angle comes from integrating
   the gyro, so gyro bias also leaks into the angle; this assumption may favor controllers with
   integral action.
-- The LQG in E2–E6 is the simple version that does not know its own delay. E7 uses the
-  delay-aware version.
+- The LQG in E2–E6 is the simple version that is fed its own last command. E7 feeds it the torque
+  the actuator actually delivered (after delay, slew and saturation).
 - E4 uses two flight logs and a single axis; body motion reaches the gimbal only through friction
   and the cable (no extra external torque).
 - The 3-axis model neglects gimbal frame kinematics; torque acts directly about the camera axes.

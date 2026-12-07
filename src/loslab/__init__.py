@@ -9,4 +9,4 @@ __all__ = [
     "LQRController", "PIDController", "OpenLoop", "lqr_gain",
     "simulate", "sine", "SimResult", "summarize",
 ]
-__version__ = "0.1.0"
+__version__ = "0.9.0"

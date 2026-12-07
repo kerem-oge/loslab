@@ -8,9 +8,9 @@ LQR (initial),2.0,2,3.15,22.5,25.3,2.48
 LQI (initial),1.0,0,25.32,57.2,24.6,6.45
 LQI (initial),2.0,1,6.9,39.2,25.6,4.24
 LQI (initial),2.0,2,2.92,20.7,25.6,2.24
-LQG (initial),1.0,0,25.55,58.8,24.1,6.76
-LQG (initial),2.0,1,7.18,41.4,25.1,4.58
-LQG (initial),2.0,2,3.2,23.1,25.2,2.54
+LQG (initial),1.0,0,25.46,58.4,24.2,6.7
+LQG (initial),2.0,1,7.11,40.7,25.2,4.48
+LQG (initial),2.0,2,3.15,22.6,25.2,2.48
 PID (tuned),1.0,0,25.06,54.9,23.2,6.57
 PID (tuned),2.0,1,7.15,38.1,24.1,4.39
 PID (tuned),2.0,2,3.14,20.8,24.1,2.39
@@ -20,9 +20,9 @@ LQR (tuned),2.0,2,4.72,18.0,18.6,2.69
 LQI (tuned),1.0,0,25.46,54.1,21.8,6.9
 LQI (tuned),2.0,1,7.76,38.7,22.5,4.78
 LQI (tuned),2.0,2,3.68,22.5,22.5,2.78
-LQG (tuned),1.0,0,23.04,40.0,22.8,4.88
-LQG (tuned),2.0,1,6.77,25.4,23.4,3.01
-LQG (tuned),2.0,2,1.72,7.5,23.7,0.88
+LQG (tuned),1.0,0,16.76,37.3,23.3,4.44
+LQG (tuned),2.0,1,5.67,22.9,24.7,2.58
+LQG (tuned),2.0,2,1.12,5.4,25.0,0.59
 PID (margin-constrained),1.0,0,25.1,54.9,23.1,6.6
 PID (margin-constrained),2.0,1,7.19,38.3,24.0,4.43
 PID (margin-constrained),2.0,2,3.18,21.0,24.0,2.43
@@ -32,6 +32,6 @@ LQR (margin-constrained),2.0,2,6.04,23.0,16.7,3.81
 LQI (margin-constrained),1.0,0,25.26,53.8,22.3,6.72
 LQI (margin-constrained),2.0,1,7.54,38.1,23.1,4.59
 LQI (margin-constrained),2.0,2,3.46,21.5,23.1,2.59
-LQG (margin-constrained),1.0,0,24.56,48.8,21.4,6.33
-LQG (margin-constrained),2.0,1,7.86,35.0,22.0,4.42
-LQG (margin-constrained),2.0,2,3.45,18.5,22.2,2.31
+LQG (margin-constrained),1.0,0,22.34,49.6,21.7,6.35
+LQG (margin-constrained),2.0,1,7.55,35.0,22.6,4.3
+LQG (margin-constrained),2.0,2,3.35,18.8,22.6,2.31

@@ -23,6 +23,7 @@ import numpy as np
 from scipy.linalg import expm, solve_continuous_are
 
 from .realism import Realism
+from .realistic import joseph_update, van_loan
 
 DEG = math.pi / 180.0
 
@@ -156,7 +157,8 @@ class LQG3:
         G[3:6, :3] = np.linalg.inv(p.J)
         G[6:, 3:] = np.eye(3)
         Qc = np.diag([self.dist_sigma**2] * 3 + [(self.bias_rw * DEG) ** 2] * 3)
-        self.Qd = G @ Qc @ G.T * Ts + np.eye(9) * 1e-14
+        _, Qd = van_loan(A, G, Qc, Ts)
+        self.Qd = Qd + np.eye(9) * 1e-14
         s_th = max(c.angle_noise * DEG, 1e-6)
         s_w = max(c.gyro_noise_density * math.sqrt(1 / Ts) * DEG, 1e-5)
         self.R = np.diag([s_th**2] * 3 + [s_w**2] * 3)
@@ -173,7 +175,7 @@ class LQG3:
         S = self.H @ self.P @ self.H.T + self.R
         L = np.linalg.solve(S, self.H @ self.P).T
         self.x = self.x + L @ (np.concatenate([th, w]) - self.H @ self.x)
-        self.P = (np.eye(9) - L @ self.H) @ self.P
+        self.P = joseph_update(self.P, L, self.H, self.R)
         return -self.K @ self.x[:6]
 
 

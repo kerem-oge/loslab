@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "loslab"
-version = "0.1.0"
+version = "0.9.0"
 description = "UAV gimbal line-of-sight (LOS) stabilization: from ideal LQR to a realistic model"
 authors = [{ name = "Kerem Öge" }]
 license = { text = "MIT" }

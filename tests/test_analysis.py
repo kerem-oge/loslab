@@ -1,4 +1,6 @@
 """Tests for the linear analysis and the E7 controllers."""
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -66,3 +68,50 @@ def test_conditional_integration_limits_windup():
     for ctl in (plain, aw):
         simulate_realistic(P, c, ctl, sine(0.02, 1.0), t_end=3.0)
     assert abs(aw.I) <= abs(plain.I) + 1e-12
+
+
+def test_van_loan_matches_fine_euler_sum():
+    """Exact process-noise discretization equals a fine Riemann sum of the integral."""
+    from scipy.linalg import expm
+    from loslab.realistic import van_loan
+    p = AxisParams()
+    A = np.array([[0, 1, 0], [0, -p.b / p.J, 0], [0, 0, 0]], float)
+    G = np.diag([0.0, 1 / p.J, 1.0])
+    Qc = np.diag([0.0, 0.02**2, 1e-10])
+    Ts, n = 2e-3, 4000
+    _, Qd = van_loan(A, G, Qc, Ts)
+    taus = (np.arange(n) + 0.5) * Ts / n
+    ref = sum(expm(A * t) @ G @ Qc @ G.T @ expm(A * t).T for t in taus) * Ts / n
+    assert np.allclose(Qd, ref, rtol=1e-6, atol=1e-18)
+    assert Qd[0, 0] > 0          # the shortcut G·Qc·Gᵀ·Ts would give 0 here
+
+
+def test_lqg_covariance_stays_symmetric_psd():
+    from loslab.realistic import DiscreteLQG
+    from loslab.realism import level
+    p, c = AxisParams(), level(3)
+    lqg = DiscreteLQG([31.6, 3.35], p, c)
+    lqg.reset(c.Ts)
+    rng = np.random.default_rng(0)
+    for _ in range(20000):
+        lqg.step(rng.normal(0, 1e-4, 2), 0.0)
+    assert np.allclose(lqg.P, lqg.P.T, atol=0)
+    assert np.linalg.eigvalsh(lqg.P).min() > 0
+
+
+def test_feed_applied_sees_slew_limited_torque():
+    """With feed_applied, the LQG is told the torque the actuator really delivered."""
+    from loslab.realistic import simulate_realistic
+    from loslab.realism import level
+    seen = []
+
+    class Probe:
+        name = "probe"
+        def reset(self, Ts): self.k = 0
+        def step(self, y, u_prev):
+            seen.append(u_prev); self.k += 1
+            return 0.025 if self.k % 2 else -0.025      # bang-bang: slew can't follow
+
+    c = replace(level(3), delay_steps=0)
+    simulate_realistic(AxisParams(), c, Probe(), lambda t: 0.0, t_end=0.05, feed_applied=True)
+    assert max(abs(u) for u in seen[2:]) < 0.02          # commanded ±25 mN·m never reached
