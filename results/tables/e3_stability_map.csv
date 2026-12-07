@@ -1,0 +1,51 @@
+variant,f_actual_Hz,rms_deg
+LQR (rigid model),60,inf
+LQR (rigid model),90,inf
+LQR (rigid model),120,inf
+LQR (rigid model),135,inf
+LQR (rigid model),150,inf
+LQR (rigid model),165,inf
+LQR (rigid model),180,inf
+LQR (rigid model),225,inf
+LQR (rigid model),300,inf
+LQR (rigid model),400,0.015929858846568157
+"LQR, lower bandwidth (R=1)",60,inf
+"LQR, lower bandwidth (R=1)",90,inf
+"LQR, lower bandwidth (R=1)",120,inf
+"LQR, lower bandwidth (R=1)",135,inf
+"LQR, lower bandwidth (R=1)",150,inf
+"LQR, lower bandwidth (R=1)",165,inf
+"LQR, lower bandwidth (R=1)",180,0.04956150423715809
+"LQR, lower bandwidth (R=1)",225,0.049561294433839095
+"LQR, lower bandwidth (R=1)",300,0.049561411479587925
+"LQR, lower bandwidth (R=1)",400,0.049561500989862645
+LQR + narrow notch (ζp=0.3),60,inf
+LQR + narrow notch (ζp=0.3),90,inf
+LQR + narrow notch (ζp=0.3),120,inf
+LQR + narrow notch (ζp=0.3),135,inf
+LQR + narrow notch (ζp=0.3),150,0.01593536687900465
+LQR + narrow notch (ζp=0.3),165,inf
+LQR + narrow notch (ζp=0.3),180,inf
+LQR + narrow notch (ζp=0.3),225,inf
+LQR + narrow notch (ζp=0.3),300,inf
+LQR + narrow notch (ζp=0.3),400,0.015935456296655093
+LQR + notch (ζp=0.7),60,inf
+LQR + notch (ζp=0.7),90,inf
+LQR + notch (ζp=0.7),120,0.015945537772994903
+LQR + notch (ζp=0.7),135,0.015945565437948804
+LQR + notch (ζp=0.7),150,0.01594558545391453
+LQR + notch (ζp=0.7),165,0.01594560049532278
+LQR + notch (ζp=0.7),180,0.01594561213592725
+LQR + notch (ζp=0.7),225,inf
+LQR + notch (ζp=0.7),300,inf
+LQR + notch (ζp=0.7),400,0.015945679313076264
+LQR + wide notch (ζp=1.5),60,inf
+LQR + wide notch (ζp=1.5),90,0.0159705514074681
+LQR + wide notch (ζp=1.5),120,0.015970657337576993
+LQR + wide notch (ζp=1.5),135,0.015970686278967975
+LQR + wide notch (ζp=1.5),150,0.01597070726642899
+LQR + wide notch (ζp=1.5),165,0.015970723086706346
+LQR + wide notch (ζp=1.5),180,0.01597073541785914
+LQR + wide notch (ζp=1.5),225,0.01597076040123534
+LQR + wide notch (ζp=1.5),300,inf
+LQR + wide notch (ζp=1.5),400,0.01597081004706279

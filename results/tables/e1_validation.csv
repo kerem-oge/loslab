@@ -1,0 +1,13 @@
+Frequency_Hz,Metric,MATLAB,Python,Diff_pct
+1.0,RMS_Error_deg,0.021679,0.021691,0.06
+1.0,Peak_Error_deg,0.030719,0.030676,-0.14
+1.0,RMS_Torque_Nm,0.014341,0.014377,0.25
+1.0,Peak_Torque_Nm,0.020601,0.020332,-1.31
+2.0,RMS_Error_deg,0.016277,0.015924,-2.17
+2.0,Peak_Error_deg,0.022532,0.02252,-0.05
+2.0,RMS_Torque_Nm,0.014623,0.014623,0.0
+2.0,Peak_Torque_Nm,0.020604,0.02068,0.37
+5.0,RMS_Error_deg,0.00772,0.007636,-1.08
+5.0,Peak_Error_deg,0.010797,0.010799,0.02
+5.0,RMS_Torque_Nm,0.014592,0.014631,0.27
+5.0,Peak_Torque_Nm,0.020535,0.020692,0.76
